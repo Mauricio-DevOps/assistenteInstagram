@@ -1,0 +1,80 @@
+﻿@model AssistenteInstagram.Web.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var alertType = TempData["DashboardAlertType"] as string ?? "info";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Dashboard</h1>
+        <span class="text-muted">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</span>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" asp-controller="Metrics" asp-action="Index">Ver métricas</a>
+        <form asp-controller="Dashboard" asp-action="Analyze" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-primary" type="submit">Analisar</button>
+        </form>
+        <form asp-controller="Dashboard" asp-action="ReprocessFailed" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-outline-warning" type="submit">Reprocessar falhas</button>
+        </form>
+    </div>
+</div>
+
+@if (TempData["DashboardAlert"] is string alertMessage)
+{
+    <div class="alert alert-@alertType">@alertMessage</div>
+}
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-bg-primary">
+            <div class="card-body">
+                <h5 class="card-title">Solicitações pendentes</h5>
+                <p class="display-5 fw-bold">@Model.PendingCount</p>
+                <p class="card-text">Aguardando análise e aprovação.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header">Fila recente</div>
+    <div class="card-body p-0">
+        @if (Model.PendingRequests.Count == 0)
+        {
+            <p class="m-3 text-secondary">Nenhuma solicitação aguardando decisão.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Id</th>
+                            <th>Tipo</th>
+                            <th>Status</th>
+                            <th>Criado em</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.PendingRequests)
+                        {
+                            <tr>
+                                <td class="text-monospace">@item.Id</td>
+                                <td>@item.ActionType</td>
+                                <td>@item.Status</td>
+                                <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Approval" asp-action="Details" asp-route-id="@item.Id">Ver</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>

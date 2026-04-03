@@ -1,0 +1,134 @@
+@model AssistenteInstagram.Web.ViewModels.ChatViewModel
+@{
+    ViewData["Title"] = "Chat";
+}
+
+<div class="chat-page">
+    <section class="chat-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-start">
+            <div>
+                <div class="text-uppercase text-white-50 small fw-semibold mb-2">Instagram Direct</div>
+                <h1 class="display-6 fw-bold text-white mb-2">Chat</h1>
+                <p class="lead text-white-75 mb-3">
+                    Leia mensagens recebidas, acompanhe as não lidas e responda direto por esta tela.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge rounded-pill text-bg-light">Atualizado em @Model.GeneratedAtLocal.ToString("dd/MM/yyyy HH:mm")</span>
+                    <span class="badge rounded-pill text-bg-warning">Não lidas: @Model.UnreadCount</span>
+                    <a class="btn btn-light btn-sm" asp-controller="Dashboard" asp-action="Index">Voltar ao dashboard</a>
+                </div>
+            </div>
+            <div class="chat-hero-callout">
+                <div class="small text-uppercase text-white-50 fw-semibold">Notificações</div>
+                <div class="mt-2">
+                    <div class="fw-bold text-white">@Model.UnreadCount mensagem(ns) pendente(s)</div>
+                    <div class="text-white-75 small">Mensagens novas aparecem aqui assim que o webhook do Instagram for acionado.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (Model.AlertMessage is not null)
+    {
+        <div class="alert alert-@Model.AlertType mb-4">@Model.AlertMessage</div>
+    }
+
+    <section class="row g-4">
+        <div class="col-lg-4">
+            <div class="card shadow-sm chat-panel h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Conversas</span>
+                    <span class="badge text-bg-secondary">@Model.Conversations.Count</span>
+                </div>
+                <div class="list-group list-group-flush chat-thread-list">
+                    @if (Model.Conversations.Count == 0)
+                    {
+                        <div class="p-4 text-muted small">
+                            Nenhuma conversa recebida ainda. Quando alguém mandar mensagem para o Instagram, ela vai aparecer aqui.
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var conversation in Model.Conversations)
+                        {
+                            <a asp-action="Index"
+                               asp-route-conversationId="@conversation.ConversationId"
+                               class="list-group-item list-group-item-action chat-thread-item @(Model.SelectedConversationId == conversation.ConversationId ? "active" : string.Empty)">
+                                <div class="d-flex justify-content-between gap-2">
+                                    <div class="fw-semibold">@conversation.DisplayName</div>
+                                    @if (conversation.UnreadCount > 0)
+                                    {
+                                        <span class="badge text-bg-warning text-dark">@conversation.UnreadCount</span>
+                                    }
+                                </div>
+                                <div class="small text-muted text-truncate">@conversation.LastMessagePreview</div>
+                                <div class="small text-muted">@conversation.LastMessageAtLocal</div>
+                            </a>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card shadow-sm chat-panel h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">Mensagens</div>
+                        <div class="small text-muted">
+                            @if (Model.SelectedConversation is not null)
+                            {
+                                <span>@Model.SelectedConversation.DisplayName</span>
+                                <span class="ms-2 font-monospace">@Model.SelectedConversation.ExternalUserId</span>
+                            }
+                            else
+                            {
+                                <span>Selecione uma conversa para ler e responder.</span>
+                            }
+                        </div>
+                    </div>
+                    @if (Model.SelectedConversation is not null)
+                    {
+                        <span class="badge text-bg-light text-dark">@Model.SelectedConversation.Messages.Count mensagem(ns)</span>
+                    }
+                </div>
+                <div class="card-body d-flex flex-column">
+                    @if (Model.SelectedConversation is null)
+                    {
+                        <div class="chat-empty-state">
+                            <h2 class="h5">Nenhuma conversa selecionada</h2>
+                            <p class="mb-0">Escolha uma conversa à esquerda para ver o histórico do Direct e responder.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="chat-messages mb-3">
+                            @foreach (var message in Model.SelectedConversation.Messages)
+                            {
+                                <div class="chat-message @(message.IsOutbound ? "chat-message-outbound" : "chat-message-inbound")">
+                                    <div class="chat-message-bubble">
+                                        <div class="small text-uppercase text-muted fw-semibold mb-1">@(message.IsOutbound ? "Enviada" : "Recebida")</div>
+                                        <div>@message.Body</div>
+                                        <div class="small text-muted mt-2">@message.SentAtLocal</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <form asp-action="Send" method="post" class="mt-auto">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="conversationId" value="@Model.SelectedConversation.ConversationId" />
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Responder</label>
+                                <textarea name="message" class="form-control" rows="4" placeholder="Digite sua mensagem"></textarea>
+                            </div>
+                            <div class="d-flex justify-content-end">
+                                <button type="submit" class="btn btn-primary">Enviar mensagem</button>
+                            </div>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+</div>

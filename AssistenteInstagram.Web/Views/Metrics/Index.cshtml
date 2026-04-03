@@ -1,0 +1,246 @@
+@model AssistenteInstagram.Web.ViewModels.MetricsDashboardViewModel
+@{
+    ViewData["Title"] = "Métricas";
+}
+
+<div class="metrics-page">
+    <section class="metrics-hero mb-4">
+        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 align-items-start">
+            <div>
+                <div class="text-uppercase text-white-50 small fw-semibold mb-2">Instagram Metrics</div>
+                <h1 class="display-6 fw-bold text-white mb-2">Métricas por post</h1>
+                <p class="lead text-white-75 mb-3">
+                    Acompanhe cada publicação com os sinais que mais importam para descobrir o que gera alcance, retenção e conversão.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="badge rounded-pill text-bg-light">Atualizado em @Model.GeneratedAtLocal.ToString("dd/MM/yyyy HH:mm")</span>
+                    <span class="badge rounded-pill text-bg-warning">Posts sem métricas: @Model.Summary.PendingMetricsSyncCount</span>
+                    <a class="btn btn-light btn-sm" asp-controller="Dashboard" asp-action="Index">Voltar ao dashboard</a>
+                    <form asp-action="Refresh" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-warning btn-sm">Atualizar</button>
+                    </form>
+                </div>
+            </div>
+            <div class="metrics-hero-callout">
+                <div class="small text-uppercase text-white-50 fw-semibold">Foco recomendado</div>
+                <div class="mt-2">
+                    <div class="fw-bold text-white">Reach + Saves + Shares + Follows</div>
+                    <div class="text-white-75 small">Esses sinais ajudam a separar post popular de post realmente útil e convertedor.</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (TempData["MetricsAlert"] is string metricsAlert)
+    {
+        <div class="alert alert-@((TempData["MetricsAlertType"] as string) ?? "info") mb-4">@metricsAlert</div>
+    }
+
+    <section class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Posts</div>
+                <div class="metric-stat-value">@Model.Summary.TotalPosts</div>
+                <div class="metric-stat-note">publicações rastreadas</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Views</div>
+                <div class="metric-stat-value">@Model.Summary.TotalViews</div>
+                <div class="metric-stat-note">exibição total do conteúdo</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Reach</div>
+                <div class="metric-stat-value">@Model.Summary.TotalReach</div>
+                <div class="metric-stat-note">contas únicas alcançadas</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Engagement</div>
+                <div class="metric-stat-value">@Model.Summary.EngagementRate</div>
+                <div class="metric-stat-note">taxa média de engajamento</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Saves</div>
+                <div class="metric-stat-value">@Model.Summary.TotalSaves</div>
+                <div class="metric-stat-note">conteúdo salvo para depois</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Shares</div>
+                <div class="metric-stat-value">@Model.Summary.TotalShares</div>
+                <div class="metric-stat-note">potencial de viralidade</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Follows</div>
+                <div class="metric-stat-value">@Model.Summary.TotalFollows</div>
+                <div class="metric-stat-note">crescimento atribuído ao post</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="metric-stat-card">
+                <div class="metric-stat-label">Profile visits</div>
+                <div class="metric-stat-value">@Model.Summary.TotalProfileVisits</div>
+                <div class="metric-stat-note">intenção de aprofundamento</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="row g-4 mb-4">
+        <div class="col-xl-8">
+            <div class="card shadow-sm metrics-panel">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>Publicações analisadas</span>
+                    <span class="badge text-bg-secondary">@Model.Posts.Count posts</span>
+                </div>
+                <div class="card-body">
+                    @if (Model.Posts.Count == 0)
+                    {
+                        <div class="metric-empty">
+                            <h2 class="h5">Nenhuma publicação sincronizada ainda</h2>
+                            <p class="mb-3">
+                                Assim que uma publicação for aprovada e registrada pelo fluxo do app, ela vai aparecer aqui com os dados recebidos do Instagram.
+                            </p>
+                            <a class="btn btn-primary btn-sm" asp-controller="Approval" asp-action="Index">Ir para aprovações</a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="vstack gap-3">
+                            @foreach (var post in Model.Posts)
+                            {
+                                <article class="post-card">
+                                    <div class="d-flex flex-column flex-lg-row justify-content-between gap-3">
+                                        <div>
+                                            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                                                <span class="badge rounded-pill text-bg-dark">@post.MediaTypeLabel</span>
+                                                <span class="badge rounded-pill @(post.SyncStatus.StartsWith("Aguardando") ? "text-bg-warning" : "text-bg-success")">@post.SyncStatus</span>
+                                            </div>
+                                            <h3 class="h5 mb-1">@post.CaptionPreview</h3>
+                                            <p class="text-muted mb-0">Publicado em @post.PublishedAtLocal</p>
+                                        </div>
+                                        <div class="text-lg-end">
+                                            <div class="small text-uppercase text-muted fw-semibold">Taxas derivadas</div>
+                                            <div class="d-flex flex-wrap gap-2 justify-content-lg-end mt-2">
+                                                <span class="metric-chip metric-chip-derived">Engajamento @post.EngagementRate</span>
+                                                <span class="metric-chip metric-chip-derived">Saves @post.SaveRate</span>
+                                                <span class="metric-chip metric-chip-derived">Shares @post.ShareRate</span>
+                                                <span class="metric-chip metric-chip-derived">Follows @post.FollowRate</span>
+                                                <span class="metric-chip metric-chip-derived">Perfil @post.ProfileVisitRate</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="metric-chip-grid mt-3">
+                                        @foreach (var metric in post.Metrics)
+                                        {
+                                            <div class="metric-chip @(metric.IsDerived ? "metric-chip-derived" : string.Empty)">
+                                                <strong>@metric.ValueText</strong>
+                                                <span>@metric.Label</span>
+                                            </div>
+                                        }
+                                    </div>
+
+                                    <div class="d-flex flex-wrap gap-3 mt-3 small text-muted">
+                                        @if (!string.IsNullOrWhiteSpace(post.ExternalMediaId))
+                                        {
+                                            <span>Media ID: <span class="text-monospace">@post.ExternalMediaId</span></span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(post.Permalink))
+                                        {
+                                            <a href="@post.Permalink" target="_blank" rel="noopener noreferrer">Abrir publicação</a>
+                                        }
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            <div class="card shadow-sm metrics-panel mb-4">
+                <div class="card-header">Métricas recomendadas</div>
+                <div class="card-body">
+                    <div class="vstack gap-3">
+                        @foreach (var metric in Model.RecommendedMetrics)
+                        {
+                            <div class="recommended-metric">
+                                <div class="d-flex justify-content-between gap-2">
+                                    <div>
+                                        <div class="text-uppercase small text-muted fw-semibold">@metric.Category</div>
+                                        <div class="fw-semibold">@metric.Label</div>
+                                    </div>
+                                    <span class="badge text-bg-light text-dark">@metric.Key</span>
+                                </div>
+                                <p class="small text-muted mb-2">@metric.Description</p>
+                                <p class="small mb-0"><strong>Por que olhar:</strong> @metric.WhyItMatters</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm metrics-panel">
+                <div class="card-header">Como usar esta tela</div>
+                <div class="card-body">
+                    <ul class="mb-0 text-muted small ps-3">
+                        <li>Compare os posts pelo conjunto Reach + Saves + Shares + Follows.</li>
+                        <li>Em Reels, priorize retenção e tempo médio assistido.</li>
+                        <li>Se o objetivo for conversão, olhe profile visits e follows por post.</li>
+                        <li>Use os cards derivados para separar popularidade de utilidade real.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card shadow-sm metrics-panel">
+        <div class="card-header">Catálogo completo das métricas</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 metrics-table">
+                    <thead>
+                        <tr>
+                            <th>Categoria</th>
+                            <th>Chave</th>
+                            <th>Nome</th>
+                            <th>Aplica-se a</th>
+                            <th>Descrição</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var metric in Model.AllMetrics)
+                        {
+                            <tr>
+                                <td>@metric.Category</td>
+                                <td><code>@metric.Key</code></td>
+                                <td>@metric.Label</td>
+                                <td>@metric.AppliesTo</td>
+                                <td>@metric.Description</td>
+                                <td>
+                                    @if (metric.IsRecommended)
+                                    {
+                                        <span class="badge text-bg-success">Recomendada</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,268 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+  color: var(--bs-secondary-color);
+  text-align: end;
+}
+
+.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+  text-align: start;
+}
+
+.metrics-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.metrics-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: 2rem;
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.14), transparent 28%),
+    linear-gradient(135deg, #0f172a 0%, #1d4ed8 58%, #22c55e 100%);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+}
+
+.metrics-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto -8rem -10rem auto;
+  width: 16rem;
+  height: 16rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  filter: blur(10px);
+}
+
+.metrics-hero-callout {
+  position: relative;
+  z-index: 1;
+  max-width: 19rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 1rem;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.metric-stat-card,
+.metrics-panel,
+.post-card,
+.recommended-metric {
+  border-radius: 1rem;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.metric-stat-card {
+  height: 100%;
+  padding: 1rem 1.1rem;
+}
+
+.metric-stat-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.metric-stat-value {
+  margin-top: 0.35rem;
+  font-size: 1.7rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.metric-stat-note {
+  margin-top: 0.25rem;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.metrics-panel .card-header {
+  background: transparent;
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+  font-weight: 700;
+}
+
+.post-card {
+  padding: 1rem;
+}
+
+.metric-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.75rem;
+}
+
+.metric-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.85rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.metric-chip strong {
+  color: #0f172a;
+  font-size: 1rem;
+}
+
+.metric-chip span {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.metric-chip-derived {
+  background: linear-gradient(180deg, #eff6ff, #f8fafc);
+  border-color: #bfdbfe;
+}
+
+.recommended-metric {
+  padding: 0.9rem;
+}
+
+.metric-empty {
+  border: 1px dashed #cbd5e1;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  background: linear-gradient(180deg, #f8fafc, #ffffff);
+}
+
+.metrics-table thead th {
+  white-space: nowrap;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+}
+
+.metrics-table td {
+  vertical-align: top;
+}
+
+.chat-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.chat-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: 2rem;
+  background:
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.16), transparent 28%),
+    linear-gradient(135deg, #111827 0%, #1d4ed8 58%, #14b8a6 100%);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+}
+
+.chat-hero-callout {
+  position: relative;
+  z-index: 1;
+  max-width: 19rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 1rem;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.chat-panel,
+.chat-empty-state {
+  border-radius: 1rem;
+  background: #fff;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.chat-panel .card-header {
+  background: transparent;
+  border-bottom-color: rgba(148, 163, 184, 0.16);
+  font-weight: 700;
+}
+
+.chat-thread-list {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.chat-thread-item {
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0 !important;
+  padding: 1rem 1rem 0.9rem;
+}
+
+.chat-thread-item.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #0f172a;
+}
+
+.chat-empty-state {
+  border-style: dashed;
+  padding: 1.5rem;
+  background: linear-gradient(180deg, #f8fafc, #ffffff);
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 34rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.chat-message {
+  display: flex;
+}
+
+.chat-message-outbound {
+  justify-content: flex-end;
+}
+
+.chat-message-inbound {
+  justify-content: flex-start;
+}
+
+.chat-message-bubble {
+  max-width: min(36rem, 90%);
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.chat-message-outbound .chat-message-bubble {
+  background: linear-gradient(180deg, #dbeafe, #eff6ff);
+  border-color: #bfdbfe;
+}

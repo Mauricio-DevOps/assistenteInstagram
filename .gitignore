@@ -1,0 +1,14 @@
+bin/
+obj/
+**/bin/
+**/obj/
+privacy-policy/
+.codex/
+*.binlog
+*.user
+*.suo
+*.userosscache
+*.rsuser
+*.sln.docstates
+*.log
+.vs/

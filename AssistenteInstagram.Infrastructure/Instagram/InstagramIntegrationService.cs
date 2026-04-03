@@ -1,0 +1,232 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using AssistenteInstagram.Application.Common;
+using AssistenteInstagram.Application.Interfaces;
+using AssistenteInstagram.Infrastructure.Options;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace AssistenteInstagram.Infrastructure.Instagram;
+
+public sealed class InstagramIntegrationService : IInstagramIntegrationService
+{
+    private readonly HttpClient _httpClient;
+    private readonly InstagramOptions _options;
+    private readonly ILogger<InstagramIntegrationService> _logger;
+
+    public InstagramIntegrationService(
+        HttpClient httpClient,
+        IOptions<InstagramOptions> options,
+        ILogger<InstagramIntegrationService> logger)
+    {
+        _httpClient = httpClient;
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    private string BaseApiUrl => string.IsNullOrWhiteSpace(_options.GraphApiBaseUrl)
+        ? "https://graph.facebook.com/v25.0"
+        : _options.GraphApiBaseUrl.TrimEnd('/');
+
+    private bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(_options.AccessToken) &&
+        !string.IsNullOrWhiteSpace(_options.BusinessAccountId);
+
+    public async Task<bool> ValidateCredentialsAsync(Guid instagramAccountId, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured)
+        {
+            _logger.LogWarning("Configurações do Instagram não informadas. Validação ignorada.");
+            return false;
+        }
+
+        var url = $"{BaseApiUrl}/{_options.BusinessAccountId}?fields=id,username&access_token={_options.AccessToken}";
+        var response = await _httpClient.GetAsync(url, cancellationToken);
+        if (response.IsSuccessStatusCode)
+        {
+            _logger.LogInformation("Conta do Instagram {Account} validada com sucesso.", instagramAccountId);
+            return true;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        _logger.LogWarning("Falha ao validar conta do Instagram. Status: {Status}. Corpo: {Body}", response.StatusCode, body);
+        return false;
+    }
+
+    public Task PublishPostAsync(Guid postDraftId, CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Publicação agendada {PostDraft} ainda não está integrada ao Instagram Graph API.", postDraftId);
+        return Task.CompletedTask;
+    }
+
+    public async Task<InstagramDirectMessageSendResult> SendDirectMessageAsync(string recipientId, string message, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+
+        if (string.IsNullOrWhiteSpace(recipientId))
+        {
+            throw new ArgumentException("Identificador do destinatário inválido.", nameof(recipientId));
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            throw new ArgumentException("Mensagem inválida.", nameof(message));
+        }
+
+        var endpoint = $"{BaseApiUrl}/{_options.BusinessAccountId}/messages";
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["recipient"] = JsonSerializer.Serialize(new { id = recipientId }),
+            ["message"] = JsonSerializer.Serialize(new { text = message }),
+            ["messaging_type"] = "RESPONSE",
+            ["access_token"] = _options.AccessToken
+        });
+
+        var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
+        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogError("Falha ao enviar mensagem direta para {RecipientId}. Status: {Status}. Corpo: {Body}", recipientId, response.StatusCode, payload);
+            return new InstagramDirectMessageSendResult(false, null, payload);
+        }
+
+        string? messageId = null;
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            messageId = TryGetString(document.RootElement, "message_id")
+                ?? TryGetString(document.RootElement, "mid")
+                ?? TryGetString(document.RootElement, "id");
+        }
+        catch (JsonException)
+        {
+            // Mantém a resposta bruta para depuração.
+        }
+
+        return new InstagramDirectMessageSendResult(true, messageId, payload);
+    }
+
+    public async Task<InstagramPublishResult> PublishMediaAsync(string photoPath, string caption, CancellationToken cancellationToken)
+    {
+        EnsureConfigured();
+        var imageUrl = ResolveImageUrl(photoPath);
+        _logger.LogInformation("Iniciando postagem de {Photo}", imageUrl);
+
+        var creationId = await CreateMediaContainerAsync(imageUrl, caption ?? string.Empty, cancellationToken);
+        var mediaId = await PublishContainerAsync(creationId, cancellationToken);
+        var permalink = await GetMediaPermalinkAsync(mediaId, cancellationToken);
+
+        _logger.LogInformation("Publicação concluída para {Photo}", imageUrl);
+        return new InstagramPublishResult(creationId, mediaId, permalink);
+    }
+
+    private void EnsureConfigured()
+    {
+        if (!IsConfigured)
+        {
+            throw new InvalidOperationException("Token de acesso ou BusinessAccountId não configurados. Atualize appsettings:Instagram.");
+        }
+    }
+
+    private static string ResolveImageUrl(string photoPath)
+    {
+        if (Uri.TryCreate(photoPath, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+        {
+            return uri.ToString();
+        }
+
+        if (File.Exists(photoPath))
+        {
+            throw new InvalidOperationException("O Instagram Graph API exige que a imagem esteja disponível por uma URL pública (http/https). Publique o arquivo em algum storage acessível e informe essa URL no payload.");
+        }
+
+        throw new InvalidOperationException("Caminho/URL da imagem inválido para publicação no Instagram.");
+    }
+
+    private async Task<string> CreateMediaContainerAsync(string imageUrl, string caption, CancellationToken cancellationToken)
+    {
+        var endpoint = $"{BaseApiUrl}/{_options.BusinessAccountId}/media";
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["image_url"] = imageUrl,
+            ["caption"] = caption ?? string.Empty,
+            ["access_token"] = _options.AccessToken
+        });
+
+        var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
+        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogError("Falha ao criar container de mídia. Status: {Status}. Corpo: {Body}", response.StatusCode, payload);
+            throw new InvalidOperationException("Não foi possível criar o container de mídia no Instagram.");
+        }
+
+        using var document = JsonDocument.Parse(payload);
+        if (!document.RootElement.TryGetProperty("id", out var idProperty))
+        {
+            throw new InvalidOperationException("Resposta do Instagram não contém o identificador do container.");
+        }
+
+        return idProperty.GetString() ?? throw new InvalidOperationException("Identificador do container vazio.");
+    }
+
+    private async Task<string> PublishContainerAsync(string creationId, CancellationToken cancellationToken)
+    {
+        var endpoint = $"{BaseApiUrl}/{_options.BusinessAccountId}/media_publish";
+        var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["creation_id"] = creationId,
+            ["access_token"] = _options.AccessToken
+        });
+
+        var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
+        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogError("Falha ao publicar container {CreationId}. Status: {Status}. Corpo: {Body}", creationId, response.StatusCode, payload);
+            throw new InvalidOperationException("Não foi possível publicar o conteúdo no Instagram.");
+        }
+
+        using var document = JsonDocument.Parse(payload);
+        if (!document.RootElement.TryGetProperty("id", out var idProperty))
+        {
+            throw new InvalidOperationException("Resposta de publicação não contém o identificador da mídia.");
+        }
+
+        return idProperty.GetString() ?? throw new InvalidOperationException("Identificador da mídia vazio.");
+    }
+
+    private async Task<string?> GetMediaPermalinkAsync(string mediaId, CancellationToken cancellationToken)
+    {
+        var endpoint = $"{BaseApiUrl}/{mediaId}?fields=permalink&access_token={_options.AccessToken}";
+        var response = await _httpClient.GetAsync(endpoint, cancellationToken);
+        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _logger.LogWarning("Não foi possível consultar o permalink da mídia {MediaId}. Status: {Status}. Corpo: {Body}", mediaId, response.StatusCode, payload);
+            return null;
+        }
+
+        using var document = JsonDocument.Parse(payload);
+        return document.RootElement.TryGetProperty("permalink", out var permalinkProperty)
+            ? permalinkProperty.GetString()
+            : null;
+    }
+
+    private static string? TryGetString(JsonElement element, string propertyName)
+    {
+        return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()
+            : null;
+    }
+}

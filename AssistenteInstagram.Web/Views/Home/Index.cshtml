@@ -1,0 +1,41 @@
+@model AssistenteInstagram.Web.ViewModels.DashboardViewModel
+@{
+    ViewData["Title"] = "Assistente Instagram";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Painel inicial</h1>
+    <p>Este é apenas um placeholder para validar que o MVC consome a camada de aplicação.</p>
+</div>
+
+<section>
+    <h2>Solicitações pendentes</h2>
+    @if (Model.PendingRequests.Count == 0)
+    {
+        <p>Nenhuma solicitação aguardando processamento.</p>
+    }
+    else
+    {
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Id</th>
+                    <th>Tipo</th>
+                    <th>Status</th>
+                    <th>Criado em</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var request in Model.PendingRequests)
+                {
+                    <tr>
+                        <td>@request.Id</td>
+                        <td>@request.ActionType</td>
+                        <td>@request.Status</td>
+                        <td>@request.CreatedAt.ToLocalTime()</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>

@@ -1,0 +1,51 @@
+@model AssistenteInstagram.Web.ViewModels.ApprovalListViewModel
+@{
+    ViewData["Title"] = "Aprovações";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Aprovações</h1>
+    <a class="btn btn-outline-primary" asp-controller="Dashboard" asp-action="Index">Voltar ao dashboard</a>
+</div>
+
+@if (TempData["Alert"] is string alertMessage)
+{
+    <div class="alert alert-warning">@alertMessage</div>
+}
+
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Tipo</th>
+                <th>Status</th>
+                <th>Criado em</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Items.Count == 0)
+            {
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">Sem solicitações pendentes.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model.Items)
+                {
+                    <tr>
+                        <td class="text-monospace">@item.Id</td>
+                        <td>@item.ActionType</td>
+                        <td>@item.Status</td>
+                        <td>@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>
+                            <a class="btn btn-sm btn-primary" asp-action="Details" asp-route-id="@item.Id">Abrir</a>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
