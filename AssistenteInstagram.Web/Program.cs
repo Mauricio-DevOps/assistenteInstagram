@@ -46,6 +46,9 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Habilita rotas por atributo, usadas pelo webhook do Instagram.
+app.MapControllers();
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
