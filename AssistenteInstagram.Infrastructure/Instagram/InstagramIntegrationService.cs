@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net.Http.Headers;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AssistenteInstagram.Application.Common;
@@ -32,6 +34,10 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
     private string BaseApiUrl => string.IsNullOrWhiteSpace(_options.GraphApiBaseUrl)
         ? "https://graph.facebook.com/v25.0"
         : _options.GraphApiBaseUrl.TrimEnd('/');
+
+    private string InstagramMessagesApiUrl => string.IsNullOrWhiteSpace(_options.InstagramMessagesApiBaseUrl)
+        ? "https://graph.instagram.com/v25.0"
+        : _options.InstagramMessagesApiBaseUrl.TrimEnd('/');
 
     private bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_options.AccessToken) &&
@@ -78,16 +84,19 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             throw new ArgumentException("Mensagem inválida.", nameof(message));
         }
 
-        var endpoint = $"{BaseApiUrl}/{_options.BusinessAccountId}/messages";
-        var content = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["recipient"] = JsonSerializer.Serialize(new { id = recipientId }),
-            ["message"] = JsonSerializer.Serialize(new { text = message }),
-            ["messaging_type"] = "RESPONSE",
-            ["access_token"] = _options.AccessToken
-        });
+        var endpoint = $"{InstagramMessagesApiUrl}/{_options.BusinessAccountId}/messages";
+        using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.AccessToken);
+        request.Content = new StringContent(
+            JsonSerializer.Serialize(new
+            {
+                recipient = new { id = recipientId },
+                message = new { text = message }
+            }),
+            Encoding.UTF8,
+            "application/json");
 
-        var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
+        var response = await _httpClient.SendAsync(request, cancellationToken);
         var payload = await response.Content.ReadAsStringAsync(cancellationToken);
 
         if (!response.IsSuccessStatusCode)
