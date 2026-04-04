@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http.Headers;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Globalization;
 using System.Text.Json;
 using System.Text;
 using System.Threading;
@@ -86,6 +89,8 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             throw new ArgumentException("Mensagem inválida.", nameof(message));
         }
 
+        var diagnostics = BuildTokenDiagnostics(recipientId, message);
+
         var endpoint = $"{InstagramMessagesApiUrl}/me/messages";
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
@@ -108,21 +113,27 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogError(ex, "Falha de rede ao enviar DM do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}", endpoint, recipientId, _options.BusinessAccountId);
-            return new InstagramDirectMessageSendResult(false, null, ex.Message, ex.Message);
+            _logger.LogError(ex,
+                "Falha de rede ao enviar DM do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Diagnostics: {Diagnostics}",
+                endpoint,
+                recipientId,
+                _options.BusinessAccountId,
+                diagnostics);
+            return new InstagramDirectMessageSendResult(false, null, ex.Message, ex.Message, diagnostics);
         }
 
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError(
-                "Falha ao enviar mensagem direta do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Status: {Status}. Reason: {Reason}. Corpo: {Body}",
+                "Falha ao enviar mensagem direta do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Status: {Status}. Reason: {Reason}. Corpo: {Body}. Diagnostics: {Diagnostics}",
                 endpoint,
                 recipientId,
                 _options.BusinessAccountId,
                 (int)response.StatusCode,
                 response.ReasonPhrase,
-                TruncateForLog(payload));
-            return new InstagramDirectMessageSendResult(false, null, payload, $"{(int)response.StatusCode} {response.ReasonPhrase}");
+                TruncateForLog(payload),
+                diagnostics);
+            return new InstagramDirectMessageSendResult(false, null, payload, $"{(int)response.StatusCode} {response.ReasonPhrase}", diagnostics);
         }
 
         string? messageId = null;
@@ -141,14 +152,15 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         if (string.IsNullOrWhiteSpace(messageId))
         {
             _logger.LogWarning(
-                "Envio de DM do Instagram respondeu com sucesso, mas sem identificador de mensagem. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Corpo: {Body}",
+                "Envio de DM do Instagram respondeu com sucesso, mas sem identificador de mensagem. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Corpo: {Body}. Diagnostics: {Diagnostics}",
                 endpoint,
                 recipientId,
                 _options.BusinessAccountId,
-                TruncateForLog(payload));
+                TruncateForLog(payload),
+                diagnostics);
         }
 
-        return new InstagramDirectMessageSendResult(true, messageId, payload);
+        return new InstagramDirectMessageSendResult(true, messageId, payload, null, diagnostics);
     }
 
     public async Task<InstagramPublishResult> PublishMediaAsync(string photoPath, string caption, CancellationToken cancellationToken)
@@ -279,6 +291,51 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         return value.Length <= maxLength
             ? value
             : value[..maxLength] + "...";
+    }
+
+    private string BuildTokenDiagnostics(string recipientId, string message)
+    {
+        var rawToken = _options.AccessToken ?? string.Empty;
+        var normalizedToken = AccessToken;
+        var rawFingerprint = ComputeFingerprint(rawToken);
+        var normalizedFingerprint = ComputeFingerprint(normalizedToken);
+        var tokenPrefix = normalizedToken.Length >= 8
+            ? normalizedToken[..8]
+            : normalizedToken;
+        var tokenSuffix = normalizedToken.Length >= 4
+            ? normalizedToken[^4..]
+            : normalizedToken;
+
+        return string.Join("; ", new[]
+        {
+            $"Endpoint={InstagramMessagesApiUrl}/me/messages",
+            $"RecipientLength={recipientId?.Length ?? 0}",
+            $"MessageLength={message?.Length ?? 0}",
+            $"RawTokenLength={rawToken.Length}",
+            $"NormalizedTokenLength={normalizedToken.Length}",
+            $"RawTokenFingerprint={rawFingerprint}",
+            $"NormalizedTokenFingerprint={normalizedFingerprint}",
+            $"TokenPrefix={tokenPrefix}",
+            $"TokenSuffix={tokenSuffix}",
+            $"HasBearerPrefix={rawToken.TrimStart().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)}",
+            $"ContainsWhitespace={rawToken.Any(char.IsWhiteSpace)}",
+            $"ContainsNewLine={rawToken.Contains('\n') || rawToken.Contains('\r')}",
+            $"BusinessAccountId={_options.BusinessAccountId}",
+            $"GraphApiBaseUrl={BaseApiUrl}",
+            $"InstagramMessagesApiBaseUrl={InstagramMessagesApiUrl}"
+        });
+    }
+
+    private static string ComputeFingerprint(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "empty";
+        }
+
+        var bytes = Encoding.UTF8.GetBytes(value);
+        var hash = SHA256.HashData(bytes);
+        return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
     }
 
     private string NormalizeAccessToken(string? accessToken)
