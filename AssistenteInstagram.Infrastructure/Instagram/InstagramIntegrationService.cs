@@ -86,7 +86,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             throw new ArgumentException("Mensagem inválida.", nameof(message));
         }
 
-        var endpoint = $"{InstagramMessagesApiUrl}/{_options.BusinessAccountId}/messages";
+        var endpoint = $"{InstagramMessagesApiUrl}/me/messages";
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         request.Content = new StringContent(
