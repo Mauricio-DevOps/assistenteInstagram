@@ -15,6 +15,7 @@
                 <div class="d-flex flex-wrap gap-2">
                     <span class="badge rounded-pill text-bg-light">Atualizado em @Model.GeneratedAtLocal.ToString("dd/MM/yyyy HH:mm")</span>
                     <span class="badge rounded-pill text-bg-warning">Não lidas: @Model.UnreadCount</span>
+                    <a class="btn btn-outline-light btn-sm" asp-controller="Chat" asp-action="Index" asp-route-conversationId="@Model.SelectedConversationId">Atualizar</a>
                     <a class="btn btn-light btn-sm" asp-controller="Dashboard" asp-action="Index">Voltar ao dashboard</a>
                 </div>
             </div>
