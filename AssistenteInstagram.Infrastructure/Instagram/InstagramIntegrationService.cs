@@ -91,9 +91,8 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
 
         var diagnostics = BuildTokenDiagnostics(recipientId, message);
 
-        var endpoint = $"{InstagramMessagesApiUrl}/me/messages";
+        var endpoint = $"{InstagramMessagesApiUrl}/me/messages?access_token={Uri.EscapeDataString(AccessToken)}";
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         request.Content = new StringContent(
             JsonSerializer.Serialize(new
             {
@@ -322,7 +321,8 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             $"ContainsNewLine={rawToken.Contains('\n') || rawToken.Contains('\r')}",
             $"BusinessAccountId={_options.BusinessAccountId}",
             $"GraphApiBaseUrl={BaseApiUrl}",
-            $"InstagramMessagesApiBaseUrl={InstagramMessagesApiUrl}"
+            $"InstagramMessagesApiBaseUrl={InstagramMessagesApiUrl}",
+            $"AccessTokenTransport=QueryString"
         });
     }
 
