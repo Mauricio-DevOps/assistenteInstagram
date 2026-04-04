@@ -96,13 +96,31 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             Encoding.UTF8,
             "application/json");
 
-        var response = await _httpClient.SendAsync(request, cancellationToken);
-        var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+        HttpResponseMessage response;
+        string payload;
+
+        try
+        {
+            response = await _httpClient.SendAsync(request, cancellationToken);
+            payload = await response.Content.ReadAsStringAsync(cancellationToken);
+        }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogError(ex, "Falha de rede ao enviar DM do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}", endpoint, recipientId, _options.BusinessAccountId);
+            return new InstagramDirectMessageSendResult(false, null, ex.Message, ex.Message);
+        }
 
         if (!response.IsSuccessStatusCode)
         {
-            _logger.LogError("Falha ao enviar mensagem direta para {RecipientId}. Status: {Status}. Corpo: {Body}", recipientId, response.StatusCode, payload);
-            return new InstagramDirectMessageSendResult(false, null, payload);
+            _logger.LogError(
+                "Falha ao enviar mensagem direta do Instagram. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Status: {Status}. Reason: {Reason}. Corpo: {Body}",
+                endpoint,
+                recipientId,
+                _options.BusinessAccountId,
+                (int)response.StatusCode,
+                response.ReasonPhrase,
+                TruncateForLog(payload));
+            return new InstagramDirectMessageSendResult(false, null, payload, $"{(int)response.StatusCode} {response.ReasonPhrase}");
         }
 
         string? messageId = null;
@@ -116,6 +134,16 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         catch (JsonException)
         {
             // Mantém a resposta bruta para depuração.
+        }
+
+        if (string.IsNullOrWhiteSpace(messageId))
+        {
+            _logger.LogWarning(
+                "Envio de DM do Instagram respondeu com sucesso, mas sem identificador de mensagem. Endpoint: {Endpoint}. Recipient: {RecipientId}. BusinessAccountId: {BusinessAccountId}. Corpo: {Body}",
+                endpoint,
+                recipientId,
+                _options.BusinessAccountId,
+                TruncateForLog(payload));
         }
 
         return new InstagramDirectMessageSendResult(true, messageId, payload);
@@ -237,5 +265,17 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
             ? property.GetString()
             : null;
+    }
+
+    private static string TruncateForLog(string? value, int maxLength = 1000)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength
+            ? value
+            : value[..maxLength] + "...";
     }
 }

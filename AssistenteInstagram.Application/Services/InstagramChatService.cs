@@ -112,6 +112,12 @@ public sealed class InstagramChatService : IInstagramChatService
 
             if (!sendResult.Success)
             {
+                _logger.LogWarning(
+                    "Falha ao enviar mensagem para a conversa {ConversationId}. Recipient: {RecipientId}. Motivo: {FailureReason}. Resposta: {RawResponse}",
+                    conversationId,
+                    conversation.ExternalUserId,
+                    sendResult.FailureReason ?? "sem detalhe",
+                    TruncateForLog(sendResult.RawResponse));
                 return Result.Fail("Não foi possível enviar a mensagem pelo Instagram.");
             }
 
@@ -313,6 +319,18 @@ public sealed class InstagramChatService : IInstagramChatService
         }
 
         return current.ValueKind == JsonValueKind.String ? current.GetString() : current.ToString();
+    }
+
+    private static string TruncateForLog(string? value, int maxLength = 1000)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        return value.Length <= maxLength
+            ? value
+            : value[..maxLength] + "...";
     }
 
     private static long? ReadLong(JsonElement element, params string[] path)
