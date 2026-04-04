@@ -39,6 +39,8 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         ? "https://graph.instagram.com/v25.0"
         : _options.InstagramMessagesApiBaseUrl.TrimEnd('/');
 
+    private string AccessToken => NormalizeAccessToken(_options.AccessToken);
+
     private bool IsConfigured =>
         !string.IsNullOrWhiteSpace(_options.AccessToken) &&
         !string.IsNullOrWhiteSpace(_options.BusinessAccountId);
@@ -51,7 +53,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             return false;
         }
 
-        var url = $"{BaseApiUrl}/{_options.BusinessAccountId}?fields=id,username&access_token={_options.AccessToken}";
+        var url = $"{BaseApiUrl}/{_options.BusinessAccountId}?fields=id,username&access_token={AccessToken}";
         var response = await _httpClient.GetAsync(url, cancellationToken);
         if (response.IsSuccessStatusCode)
         {
@@ -86,7 +88,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
 
         var endpoint = $"{InstagramMessagesApiUrl}/{_options.BusinessAccountId}/messages";
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.AccessToken);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
         request.Content = new StringContent(
             JsonSerializer.Serialize(new
             {
@@ -194,7 +196,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         {
             ["image_url"] = imageUrl,
             ["caption"] = caption ?? string.Empty,
-            ["access_token"] = _options.AccessToken
+            ["access_token"] = AccessToken
         });
 
         var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
@@ -221,7 +223,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["creation_id"] = creationId,
-            ["access_token"] = _options.AccessToken
+            ["access_token"] = AccessToken
         });
 
         var response = await _httpClient.PostAsync(endpoint, content, cancellationToken);
@@ -244,7 +246,7 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
 
     private async Task<string?> GetMediaPermalinkAsync(string mediaId, CancellationToken cancellationToken)
     {
-        var endpoint = $"{BaseApiUrl}/{mediaId}?fields=permalink&access_token={_options.AccessToken}";
+        var endpoint = $"{BaseApiUrl}/{mediaId}?fields=permalink&access_token={AccessToken}";
         var response = await _httpClient.GetAsync(endpoint, cancellationToken);
         var payload = await response.Content.ReadAsStringAsync(cancellationToken);
 
@@ -277,5 +279,22 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
         return value.Length <= maxLength
             ? value
             : value[..maxLength] + "...";
+    }
+
+    private string NormalizeAccessToken(string? accessToken)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            return string.Empty;
+        }
+
+        var normalized = accessToken.Trim().Trim('"');
+        if (normalized.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("Access token configured with Bearer prefix. The prefix will be ignored.");
+            normalized = normalized["Bearer ".Length..].Trim();
+        }
+
+        return normalized;
     }
 }
