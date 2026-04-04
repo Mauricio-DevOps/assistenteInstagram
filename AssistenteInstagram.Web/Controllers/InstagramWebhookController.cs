@@ -34,17 +34,29 @@ public class InstagramWebhookController : Controller
         [FromQuery(Name = "hub.verify_token")] string? verifyToken,
         [FromQuery(Name = "hub.challenge")] string? challenge)
     {
+        _logger.LogInformation(
+            "Webhook verify request received. Scheme: {Scheme}. Host: {Host}. Path: {Path}. Query: {Query}. Mode: {Mode}. HasChallenge: {HasChallenge}",
+            Request.Scheme,
+            Request.Host.Value,
+            Request.Path.Value,
+            Request.QueryString.Value,
+            mode,
+            !string.IsNullOrWhiteSpace(challenge));
+
         if (!string.Equals(mode, "subscribe", System.StringComparison.OrdinalIgnoreCase))
         {
+            _logger.LogWarning("Webhook verify rejected because mode was invalid: {Mode}", mode);
             return BadRequest();
         }
 
         if (string.IsNullOrWhiteSpace(_instagramOptions.WebhookVerifyToken) ||
             !string.Equals(verifyToken, _instagramOptions.WebhookVerifyToken, System.StringComparison.Ordinal))
         {
+            _logger.LogWarning("Webhook verify rejected because verify token did not match.");
             return Forbid();
         }
 
+        _logger.LogInformation("Webhook verify accepted.");
         return Content(challenge ?? string.Empty);
     }
 
@@ -53,6 +65,15 @@ public class InstagramWebhookController : Controller
     {
         using var reader = new StreamReader(Request.Body);
         var payload = await reader.ReadToEndAsync();
+        payload ??= string.Empty;
+        _logger.LogInformation(
+            "Webhook payload received. Scheme: {Scheme}. Host: {Host}. Path: {Path}. ContentType: {ContentType}. Bytes: {Length}",
+            Request.Scheme,
+            Request.Host.Value,
+            Request.Path.Value,
+            Request.ContentType,
+            payload?.Length ?? 0);
+
         var result = await _chatService.ProcessWebhookAsync(payload, cancellationToken);
 
         if (!result.Success)
