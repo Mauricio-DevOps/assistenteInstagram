@@ -89,10 +89,12 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             throw new ArgumentException("Mensagem inválida.", nameof(message));
         }
 
-        var diagnostics = BuildTokenDiagnostics(recipientId, message);
+        var messagingAccessToken = await ResolveMessagingAccessTokenAsync(cancellationToken);
+        var diagnostics = BuildTokenDiagnostics(recipientId, message, messagingAccessToken);
 
-        var endpoint = $"{InstagramMessagesApiUrl}/me/messages?access_token={Uri.EscapeDataString(AccessToken)}";
+        var endpoint = $"{InstagramMessagesApiUrl}/{_options.BusinessAccountId}/messages";
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", messagingAccessToken);
         request.Content = new StringContent(
             JsonSerializer.Serialize(new
             {
@@ -292,12 +294,16 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             : value[..maxLength] + "...";
     }
 
-    private string BuildTokenDiagnostics(string recipientId, string message)
+    private string BuildTokenDiagnostics(string recipientId, string message, string messagingAccessToken)
     {
         var rawToken = _options.AccessToken ?? string.Empty;
         var normalizedToken = AccessToken;
         var rawFingerprint = ComputeFingerprint(rawToken);
         var normalizedFingerprint = ComputeFingerprint(normalizedToken);
+        var messagingTokenFingerprint = ComputeFingerprint(messagingAccessToken);
+        var resolvedAccessTokenSource = string.Equals(messagingTokenFingerprint, normalizedFingerprint, StringComparison.Ordinal)
+            ? "ConfiguredToken"
+            : "ResolvedPageToken";
         var tokenPrefix = normalizedToken.Length >= 8
             ? normalizedToken[..8]
             : normalizedToken;
@@ -307,13 +313,15 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
 
         return string.Join("; ", new[]
         {
-            $"Endpoint={InstagramMessagesApiUrl}/me/messages",
+            $"Endpoint={InstagramMessagesApiUrl}/{_options.BusinessAccountId}/messages",
             $"RecipientLength={recipientId?.Length ?? 0}",
             $"MessageLength={message?.Length ?? 0}",
             $"RawTokenLength={rawToken.Length}",
             $"NormalizedTokenLength={normalizedToken.Length}",
             $"RawTokenFingerprint={rawFingerprint}",
             $"NormalizedTokenFingerprint={normalizedFingerprint}",
+            $"MessagingTokenLength={messagingAccessToken.Length}",
+            $"MessagingTokenFingerprint={messagingTokenFingerprint}",
             $"TokenPrefix={tokenPrefix}",
             $"TokenSuffix={tokenSuffix}",
             $"HasBearerPrefix={rawToken.TrimStart().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)}",
@@ -322,8 +330,72 @@ public sealed class InstagramIntegrationService : IInstagramIntegrationService
             $"BusinessAccountId={_options.BusinessAccountId}",
             $"GraphApiBaseUrl={BaseApiUrl}",
             $"InstagramMessagesApiBaseUrl={InstagramMessagesApiUrl}",
-            $"AccessTokenTransport=QueryString"
+            $"AccessTokenTransport=AuthorizationHeader",
+            $"ResolvedAccessTokenSource={resolvedAccessTokenSource}"
         });
+    }
+
+    private async Task<string> ResolveMessagingAccessTokenAsync(CancellationToken cancellationToken)
+    {
+        var configuredToken = AccessToken;
+        var endpoint = $"{BaseApiUrl}/me/accounts?fields=name,access_token,tasks,instagram_business_account&access_token={Uri.EscapeDataString(configuredToken)}";
+
+        try
+        {
+            var response = await _httpClient.GetAsync(endpoint, cancellationToken);
+            var payload = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning(
+                    "Não foi possível resolver o page access token. Status: {Status}. Corpo: {Body}",
+                    response.StatusCode,
+                    TruncateForLog(payload));
+                return configuredToken;
+            }
+
+            using var document = JsonDocument.Parse(payload);
+            if (!document.RootElement.TryGetProperty("data", out var dataArray) || dataArray.ValueKind != JsonValueKind.Array)
+            {
+                _logger.LogWarning("Resposta de /me/accounts não contém a lista de páginas esperada.");
+                return configuredToken;
+            }
+
+            foreach (var page in dataArray.EnumerateArray())
+            {
+                var pageAccessToken = TryGetString(page, "access_token");
+                if (string.IsNullOrWhiteSpace(pageAccessToken))
+                {
+                    continue;
+                }
+
+                var instagramBusinessAccountId = null as string;
+                if (page.TryGetProperty("instagram_business_account", out var instagramBusinessAccountElement) &&
+                    instagramBusinessAccountElement.ValueKind == JsonValueKind.Object &&
+                    instagramBusinessAccountElement.TryGetProperty("id", out var instagramIdElement) &&
+                    instagramIdElement.ValueKind == JsonValueKind.String)
+                {
+                    instagramBusinessAccountId = instagramIdElement.GetString();
+                }
+                if (string.IsNullOrWhiteSpace(instagramBusinessAccountId) ||
+                    !string.Equals(instagramBusinessAccountId, _options.BusinessAccountId, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var pageName = TryGetString(page, "name") ?? "desconhecida";
+                _logger.LogInformation("Page access token resolvido para a página {PageName} vinculada ao Instagram {BusinessAccountId}.", pageName, _options.BusinessAccountId);
+                return pageAccessToken;
+            }
+
+            _logger.LogWarning("Nenhuma página vinculada ao Instagram {BusinessAccountId} foi localizada em /me/accounts.", _options.BusinessAccountId);
+            return configuredToken;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Falha ao resolver page access token. Será usado o token configurado.");
+            return configuredToken;
+        }
     }
 
     private static string ComputeFingerprint(string value)
