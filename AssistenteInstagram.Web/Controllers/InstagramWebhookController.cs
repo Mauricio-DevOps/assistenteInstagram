@@ -64,8 +64,7 @@ public class InstagramWebhookController : Controller
     public async Task<IActionResult> Receive(CancellationToken cancellationToken)
     {
         using var reader = new StreamReader(Request.Body);
-        var payload = await reader.ReadToEndAsync();
-        payload ??= string.Empty;
+        var payload = await reader.ReadToEndAsync() ?? string.Empty;
         _logger.LogInformation(
             "Webhook payload received. Scheme: {Scheme}. Host: {Host}. Path: {Path}. ContentType: {ContentType}. Bytes: {Length}",
             Request.Scheme,
@@ -74,7 +73,7 @@ public class InstagramWebhookController : Controller
             Request.ContentType,
             payload?.Length ?? 0);
 
-        var result = await _chatService.ProcessWebhookAsync(payload, cancellationToken);
+        var result = await _chatService.ProcessWebhookAsync(payload ?? string.Empty, cancellationToken);
 
         if (!result.Success)
         {

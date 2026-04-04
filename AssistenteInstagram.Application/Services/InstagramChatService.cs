@@ -112,13 +112,19 @@ public sealed class InstagramChatService : IInstagramChatService
 
             if (!sendResult.Success)
             {
+                var failureDetails = sendResult.FailureReason ?? "sem detalhe";
+                if (!string.IsNullOrWhiteSpace(sendResult.RawResponse))
+                {
+                    failureDetails = $"{failureDetails}. Resposta: {TruncateForLog(sendResult.RawResponse, 500)}";
+                }
+
                 _logger.LogWarning(
                     "Falha ao enviar mensagem para a conversa {ConversationId}. Recipient: {RecipientId}. Motivo: {FailureReason}. Resposta: {RawResponse}",
                     conversationId,
                     conversation.ExternalUserId,
                     sendResult.FailureReason ?? "sem detalhe",
                     TruncateForLog(sendResult.RawResponse));
-                return Result.Fail("Não foi possível enviar a mensagem pelo Instagram.");
+                return Result.Fail($"Não foi possível enviar a mensagem pelo Instagram. {failureDetails}");
             }
 
             conversation.AddMessage(
